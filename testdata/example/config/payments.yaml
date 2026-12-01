@@ -1,0 +1,2 @@
+# @adr stripe-payments
+provider: stripe
