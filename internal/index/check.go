@@ -21,11 +21,12 @@ const (
 	NoCode            = "requirement without production code"
 	NoTest            = "requirement without test"
 	NoRequirements    = "feature without requirements"
+	NoFeature         = "requirement in no feature"
 	InvalidID         = "invalid id (kebab-case, at most 4 words)"
 )
 
 // Problems lists every problem Check reports, in output order.
-var Problems = []string{NoPage, Unreferenced, NodeInManyFiles, FileWithManyNodes, NoCode, NoTest, NoRequirements, InvalidID}
+var Problems = []string{NoPage, Unreferenced, NodeInManyFiles, FileWithManyNodes, NoCode, NoTest, NoRequirements, NoFeature, InvalidID}
 
 var validID = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+){0,3}$`)
 
@@ -108,9 +109,22 @@ func (ix *Index) Check() []Issue {
 		}
 	}
 
+	inFeature := map[Key]bool{}
+	for _, reqs := range ix.FeatureRequirements() {
+		for _, r := range reqs {
+			inFeature[r] = true
+		}
+	}
 	for k, occ := range seen {
 		switch k.Type {
 		case Requirement:
+			if !inFeature[k] {
+				var where []string
+				if page, ok := ix.Pages[k]; ok {
+					where = append(where, page)
+				}
+				add(NoFeature, k, where...)
+			}
 			var code, test bool
 			for _, r := range occ {
 				code = code || r.Kind == Code

@@ -24,9 +24,13 @@ func TestInitFreshProject(t *testing.T) {
 	if err := runInit(dir, io.Discard); err != nil {
 		t.Fatal(err)
 	}
+	folders := []string{"general"}
 	for _, typ := range index.Types {
-		if _, err := os.Stat(filepath.Join(dir, "docs", typ.Folder(), ".gitkeep")); err != nil {
-			t.Errorf("docs/%s: %v", typ.Folder(), err)
+		folders = append(folders, typ.Folder())
+	}
+	for _, f := range folders {
+		if _, err := os.Stat(filepath.Join(dir, "docs", f, ".gitkeep")); err != nil {
+			t.Errorf("docs/%s: %v", f, err)
 		}
 	}
 	agents := read(t, filepath.Join(dir, "AGENTS.md"))

@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -117,6 +118,19 @@ func TestADRLookupIncludesPlainFilesAndDocs(t *testing.T) {
 	}
 }
 
+func TestGeneralPagesAreDocReferences(t *testing.T) {
+	e, _ := build(t).Lookup(Key{Node, "payment-gateway"})
+	got := related(e)
+	for _, want := range []string{
+		"2 - docs/general/01-architecture/01-context.md:3",
+		"2 - docs/general/01-architecture/01-context.md:9",
+	} {
+		if !slices.Contains(got, want) {
+			t.Errorf("missing %q in %q", want, got)
+		}
+	}
+}
+
 func TestList(t *testing.T) {
 	got := build(t).List(Node)
 	if len(got) != 2 || got[0].Key.ID != "payment-gateway" || got[1].Key.ID != "refund-service" {
@@ -221,4 +235,38 @@ func gitRepo(t *testing.T, dir string) func(args ...string) {
 	}
 	run("init", "-q")
 	return run
+}
+
+func TestRequirementInNoFeature(t *testing.T) {
+	dir := t.TempDir()
+	for name, content := range map[string]string{
+		"docs/features/f.md":          "# F\n\n- @requirement listed\n",
+		"docs/requirements/listed.md": "# Listed\n",
+		"docs/requirements/loose.md":  "# Loose\n",
+		"docs/general/overview.md":    "Mentions @requirement loose, which doesn't put it in a feature.\n",
+		"a.go":                        "// @requirement listed\n// @requirement loose\n// @requirement no-page\n",
+	} {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		os.MkdirAll(filepath.Dir(path), 0o755)
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ix, err := Build(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, is := range ix.Check() {
+		if is.Problem == NoFeature {
+			got = append(got, is.Subject+" "+strings.Join(is.Where, ","))
+		}
+	}
+	want := []string{"@requirement loose docs/requirements/loose.md", "@requirement no-page "}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q\nwant %q", got, want)
+	}
+	if reqs := ix.FeatureRequirements()[Key{Feature, "f"}]; !slices.Equal(reqs, []Key{{Requirement, "listed"}}) {
+		t.Errorf("feature f lists %v", reqs)
+	}
 }

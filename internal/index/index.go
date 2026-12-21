@@ -235,6 +235,52 @@ func (ix *Index) Lookup(k Key) (*Element, bool) {
 	return e, found
 }
 
+// FeatureRequirements maps each feature with a page to the requirements its page lists, in page order.
+func (ix *Index) FeatureRequirements() map[Key][]Key {
+	out := map[Key][]Key{}
+	for _, r := range ix.Refs {
+		k, ok := ix.pageByPath[r.Path]
+		if !ok || k.Type != Feature || r.Kind != Doc || r.Target.Type != Requirement {
+			continue
+		}
+		dup := false
+		for _, have := range out[k] {
+			dup = dup || have == r.Target
+		}
+		if !dup {
+			out[k] = append(out[k], r.Target)
+		}
+	}
+	return out
+}
+
+// Implementers maps each requirement to the nodes whose files reference it in
+// production code, sorted by ID. Tests and doc pages don't implement.
+func (ix *Index) Implementers() map[Key][]Key {
+	out := map[Key][]Key{}
+	for _, r := range ix.Refs {
+		if r.Kind != Code || r.Target.Type != Requirement {
+			continue
+		}
+		id, ok := ix.nodeByPath[r.Path]
+		if !ok {
+			continue
+		}
+		n := Key{Node, id}
+		dup := false
+		for _, have := range out[r.Target] {
+			dup = dup || have == n
+		}
+		if !dup {
+			out[r.Target] = append(out[r.Target], n)
+		}
+	}
+	for _, nodes := range out {
+		sort.Slice(nodes, func(i, j int) bool { return nodes[i].ID < nodes[j].ID })
+	}
+	return out
+}
+
 type Entry struct {
 	Key   Key
 	Page  string

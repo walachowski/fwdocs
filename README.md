@@ -1,8 +1,10 @@
 # fwdocs
 
-CLI for the framework described in [SPEC.md](SPEC.md). It finds `@type id` references in code and docs and returns elements, their doc pages and their relationships.
+CLI for the framework described in [SPEC.md](SPEC.md) (design) and [template/AGENTS.md](template/AGENTS.md) (rules). It finds `@type id` references in code and docs and returns elements, their doc pages and their relationships.
 
 ## Install
+
+Needs Go 1.25 or later.
 
 ```sh
 go install github.com/walachowski/fwdocs@latest
@@ -33,7 +35,23 @@ Tests run against the example project in `testdata/example`. The `changed` test 
 | code | `@verifies @type id` | test reference |
 | `docs/**/*.md` | `@type id` | doc reference |
 
-Doc pages live at `docs/<type>s/<id>.md`. In a git repository only files git knows about are scanned (`.gitignore` is respected); otherwise all files except hidden directories and `node_modules`. Binary files and files over 4 MB are skipped.
+Doc pages live at `docs/<type>s/<id>.md`. General pages (see below) live in `docs/general/`; their references are doc references too. In a git repository only files git knows about are scanned (`.gitignore` is respected); otherwise all files except hidden directories and `node_modules`. Binary files and files over 4 MB are skipped.
+
+## General pages
+
+`docs/general/` holds pages that aren't about one element: architecture overviews, flows, layouts, guides. Any folder depth, plain Markdown.
+
+| What | How |
+|---|---|
+| Title | the page's first `#` heading (else the file name) |
+| Order | optional number prefix on files and folders: `01-context.md`, `02-network/`. Unprefixed ones come after, alphabetically. The prefix isn't shown. |
+| Folder | its `index.md` introduces it: opening the folder in the website shows that page, and its heading is the folder's title (else the folder name) |
+| Home | `docs/general/index.md`, if it exists, is the website's start page |
+| Links | ordinary relative Markdown links, as on the git host: to other general pages (`02-network.md`), element pages (`../adrs/k3s-over-kind.md`), source files (`../../ansible/site.yml`) and images (`img/rack.png`). The website rewrites them to its own pages. |
+| Diagrams | Mermaid code blocks (` ```mermaid `) |
+| References | `@type id` links, as on element pages. The element's `show` lists the page under **Mentioned in documents**. |
+
+General pages aren't elements, so `list`, `show` and `check` don't treat them as such; `check` doesn't require anything to reference them.
 
 ## Commands
 
@@ -42,11 +60,11 @@ Types: `node`, `feature`, `requirement`, `adr`, `concept`.
 ### `fwdocs init`
 
 Sets up the current directory for the framework:
-- creates `docs/<type>s/` for every type (with a `.gitkeep`, so git tracks them)
+- creates `docs/<type>s/` for every type and `docs/general/` (with a `.gitkeep`, so git tracks them)
 - writes the agent instructions from [template/AGENTS.md](template/AGENTS.md) into `AGENTS.md`, between `<!-- fwdocs:start -->` and `<!-- fwdocs:end -->`. An existing `AGENTS.md` keeps its other content. Re-running replaces only that section, so it also updates the instructions to the installed version.
 - makes `CLAUDE.md` import `AGENTS.md` (the line `@AGENTS.md`), creating the file if needed, so Claude Code reads the same instructions as other agents
 
-The instructions cover where to find information with which command, the workflow (plan, implement, complete, review) and what makes a review fail.
+The instructions are self-contained: the rules, a page format per type, which command answers which question, the workflow, and what makes a review fail. Agents write the docs before any code and wait for the developer to confirm them.
 
 ### `fwdocs show <type> <id> [--code] [--tests] [--docs]`
 
@@ -91,6 +109,7 @@ Reports gaps between code, tests and docs, for the review. Exits 1 if anything i
 | requirement without production code | no code references the requirement |
 | requirement without test | no `@verifies @requirement id` exists |
 | feature without requirements | the feature page references no requirement |
+| requirement in no feature | no feature page lists the requirement |
 | invalid id | the ID isn't kebab-case or has more than 4 words |
 
 Exemptions from "doc page nothing references":
@@ -99,4 +118,34 @@ Exemptions from "doc page nothing references":
 
 ### `fwdocs serve [--addr=ADDR]`
 
-A browsable docs website, default `localhost:8080`. It lists all elements, renders doc pages with their `@type id` references as links, shows relationships, and shows source files with line anchors that references link to. The index is rebuilt on every request, so the site always reflects the current code and docs. Only files the index knows about are served.
+A docs website, default `localhost:8080`, laid out like an online documentation site. The index is rebuilt on every request, so the site always reflects the current code and docs.
+
+| Part | Content |
+|---|---|
+| Sidebar (left) | the general pages as a folder tree; then a **tree of elements** derived from the links, in the order chosen with a switch (see below); then **all elements**: one collapsible list per type, and an overview page. | The current page is highlighted and its folder expanded. On narrow screens the sidebar opens from a menu button. |
+| Page (middle) | a general page; an element with its doc page and relationships; or a source file with line anchors |
+| On this page (right) | the page's `##` and `###` headings, linked |
+
+The element tree is built from the links, never from folders:
+
+| View | Levels | Answers |
+|---|---|---|
+| Feature → node → requirement (default) | each feature, the nodes implementing its requirements, and those requirements | which components make up a feature |
+| Node → feature → requirement | each node, the features it takes part in, and its requirements there | what a component is for |
+| Feature → requirement → node | each feature, its requirements, and the nodes implementing each | whether every requirement is covered |
+
+- A feature contains the requirements its page lists. A requirement is implemented by the nodes whose files reference it; tests (`@verifies`) don't count.
+- An element appears under every parent it belongs to; each occurrence links to the same page.
+- Requirements implemented only by files that aren't nodes appear under **(no node)**; requirements no feature lists, under **(no feature)**. Nodes that implement no requirement appear only in the node-first view, and in the lists.
+- ADRs and concepts appear only in the lists.
+- The chosen view is remembered in the browser. The current element is highlighted wherever it appears, with its branches open.
+
+Rendering:
+- Markdown with GitHub extensions (tables, task lists, strikethrough, autolinks); headings get anchors.
+- `@type id` references become links to the element. An element's **Mentioned in documents** shows general pages by their title, linked to the page.
+- Mermaid code blocks are drawn as diagrams, light or dark following the system theme. Mermaid is bundled in the binary, so it works offline.
+- Clicking a diagram opens it full screen: zoom with the wheel, a pinch or `+`/`-`, drag to pan, `Fit` (or double-click, or `0`) to see it whole, `Open in new tab` for the bare SVG, `Esc` to close.
+- Code blocks get syntax colors.
+- Relative links in general pages lead to the matching site page, source file or image.
+
+URLs: `/` (start page: `docs/general/index.md`, else the element overview), `/g/<path>` general pages, `/elements` element overview, `/e/<type>/<id>` elements, `/f/<path>` source files. Only files the index knows about are served, plus images (`png`, `jpg`, `jpeg`, `gif`, `svg`, `webp`) inside `docs/general/`.

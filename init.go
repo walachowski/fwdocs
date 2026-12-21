@@ -20,11 +20,15 @@ const (
 	claudeLine = "@AGENTS.md"
 )
 
-// runInit sets up dir for the framework: the docs folders, the fwdocs block in
+// runInit sets up dir for the framework: the docs folders (one per type, and general), the fwdocs block in
 // AGENTS.md (replaced on re-run, other content kept) and a CLAUDE.md that imports it.
 func runInit(dir string, w io.Writer) error {
+	folders := []string{"general"}
 	for _, t := range index.Types {
-		folder := filepath.Join(dir, "docs", t.Folder())
+		folders = append(folders, t.Folder())
+	}
+	for _, name := range folders {
+		folder := filepath.Join(dir, "docs", name)
 		entries, err := os.ReadDir(folder)
 		if err == nil && len(entries) > 0 {
 			continue
@@ -36,7 +40,7 @@ func runInit(dir string, w io.Writer) error {
 		if err := os.WriteFile(filepath.Join(folder, ".gitkeep"), nil, 0o644); err != nil {
 			return err
 		}
-		fmt.Fprintf(w, "created docs/%s/\n", t.Folder())
+		fmt.Fprintf(w, "created docs/%s/\n", name)
 	}
 
 	block := blockStart + "\n" + strings.TrimSpace(agentsTemplate) + "\n" + blockEnd + "\n"
