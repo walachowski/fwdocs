@@ -21,6 +21,7 @@ Don't create separate plan files. For complex work you may plan the implementati
 - Element types: `node`, `feature`, `requirement`, `adr`, `concept`. Each has one page at `docs/<type>s/<id>.md`.
 - Every requirement belongs to at least one feature: the feature lists it as `@requirement <id>`.
 - IDs: kebab-case, at most 4 words, unique per type. Always referenced as `@<type> <id>`.
+- ADR IDs start with a three-digit number in the order the decisions were made, which counts as one of the 4 words: `007-traefik-ingress`. A new ADR takes the next free number; numbers are never reused or changed, so the ADR list reads as the history of decisions. The title starts with the same number: `# ADR-007: Traefik as the ingress`.
 - In code:
   - `@node <id>` in the header of a file that is a node
   - `@requirement <id>`, `@adr <id>`, `@concept <id>` above the code they relate to (any file, including config)
@@ -59,9 +60,9 @@ Node, `docs/nodes/<id>.md`:
 <Responsibility: what it is responsible for.>
 ```
 
-ADR, `docs/adrs/<id>.md`:
+ADR, `docs/adrs/<NNN>-<name>.md`:
 ```markdown
-# <Decision title>
+# ADR-<NNN>: <Decision title>
 
 ## Problem
 <What needed deciding.>

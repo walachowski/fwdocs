@@ -35,7 +35,7 @@ Tests run against the example project in `testdata/example`. The `changed` test 
 | code | `@verifies @type id` | test reference |
 | `docs/**/*.md` | `@type id` | doc reference |
 
-Doc pages live at `docs/<type>s/<id>.md`. General pages (see below) live in `docs/general/`; their references are doc references too. In a git repository only files git knows about are scanned (`.gitignore` is respected); otherwise all files except hidden directories and `node_modules`. Binary files and files over 4 MB are skipped.
+Doc pages live at `docs/<type>s/<id>.md`. ADR IDs start with a three-digit number in decision order (`docs/adrs/007-traefik-ingress.md`, title `ADR-007: …`), so lists show ADRs as the history of decisions. General pages (see below) live in `docs/general/`; their references are doc references too. In a git repository only files git knows about are scanned (`.gitignore` is respected); otherwise all files except hidden directories and `node_modules`. Binary files and files over 4 MB are skipped.
 
 ## General pages
 

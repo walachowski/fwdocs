@@ -52,6 +52,10 @@ In practice agents skipped docs-first even when aware of it, so they must stop a
 
 Old parts are removed. Docs that describe removed behavior mislead. ADRs are the exception: they keep the history of decisions.
 
+### ADRs are numbered in decision order
+
+An ADR's ID starts with a three-digit number (`007-traefik-ingress`), given in the order decisions are made and never changed. Lists sort by ID, so every list of ADRs reads as the history of decisions, and a later ADR that replaces an earlier one is visibly later. The number is part of the ID, not only the title, because the ID is what lists, links and annotations show.
+
 ### Complete units of work, strict review
 
 A unit of work is whatever an MR implements, of any size, but complete: it follows the ADRs and concepts, has docs and tests, and passes style checks. The review fails if anything is missing. A reviewer agent performs it (no CI for now); humans review as well.
